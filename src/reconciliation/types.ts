@@ -1,0 +1,11 @@
+import type { ActionType, CalcStep, RuleId, Severity, SeverityConfig } from "@flowops/shared";
+export const CALCULATION_VERSION = "1.0.0";
+type Row = { id:string; ref:string; importedAt:string };
+export type OrderInput = Row & { customerId:string; customerName:string|null; orderDate:string|null; promisedDate:string|null; status:"OPEN"|"FULFILLED"|"CANCELLED" };
+export type LineInput = Row & { orderRef:string|null; customerId:string|null; orderDate:string|null; productId:string|null; productName:string|null; quantity:number|null; unitPrice:number|null; locationId:string|null; dispatchLeadDays:number|null };
+export type ConfirmationInput = Row & { supplierId:string|null; supplierName:string|null; earmarks?:{lineRef:string;quantity:number}[]; supplierReference:string|null; productId:string|null; quantity:number|null; arrivalDate:string|null; status:"CONFIRMED"|"REVISED"|"CANCELLED"|"PENDING_REVIEW"; orderLineRef:string|null; allocatedQuantity:number|null; supersedesRef:string|null; locationId:string|null; confirmationDate:string|null; receivingLeadDays:number|null };
+export type InventoryInput = Row & { productId:string|null; productName:string|null; locationId:string|null; onHand:number|null; reserved:number|null; date:string|null };
+export type AllocationInput = Row & { orderLineRef:string; productId:string; locationId:string; quantity:number; kind:"PROPOSED"|"RESERVED"|"APPROVED" };
+export interface EngineInput { asOf:string; config:SeverityConfig; orders:OrderInput[]; lines:LineInput[]; confirmations:ConfirmationInput[]; inventory:InventoryInput[]; allocations:AllocationInput[]; matchDecisions:{key:string;status:"CONFIRMED"|"REJECTED";targetRef:string}[] }
+export interface Evidence { sourceType:string; sourceRecordId:string; sourceRef:string; fieldName:string; observedValue:string|null; observedAt:string }
+export interface Finding { fingerprint:string; ruleId:RuleId; riskType:string; severity:Severity; confidence:"HIGH"|"LOW"; lineRef:string|null; orderRef:string|null; productId:string|null; requiredQuantity:number|null; availableQuantity:number|null; shortfallQuantity:number|null; atRiskValue:number|null; explanation:string; calculation:CalcStep[]; suggestedActions:ActionType[]; evidence:Evidence[] }
