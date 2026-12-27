@@ -1,0 +1,254 @@
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+generator client {
+  provider = "prisma-client-js"
+}
+
+model AppUser {
+  id Int @default(autoincrement())
+  email String
+  password_hash String
+  @@id([id])
+  @@unique([email])
+  b_membership_user_id_fkey Membership? @relation("membership_user_id_fkey")
+  b_session_user_id_fkey Session[] @relation("session_user_id_fkey")
+  b_inventory_allocation_approved_by_fkey InventoryAllocation[] @relation("inventory_allocation_approved_by_fkey")
+  b_resolution_record_approved_by_fkey ResolutionRecord[] @relation("resolution_record_approved_by_fkey")
+  b_inventory_allocation_cancelled_by_fkey InventoryAllocation[] @relation("inventory_allocation_cancelled_by_fkey")
+  b_match_decision_decided_by_fkey MatchDecision[] @relation("match_decision_decided_by_fkey")
+  @@map("app_user")
+}
+
+model AuditLog {
+  id Int @default(autoincrement())
+  workspace_id Int
+  user_id Int?
+  action String
+  detail Json?
+  at DateTime? @db.Timestamptz(6) @default(now())
+  @@id([id])
+  @@map("audit_log")
+}
+
+model CustomerOrder {
+  workspace_id Int
+  ref String
+  customer_id String
+  order_date DateTime? @db.Date
+  promised_date DateTime? @db.Date
+  status String @default("OPEN")
+  batch_id Int?
+  @@id([workspace_id,ref])
+  r_customer_order_workspace_id_fkey Workspace @relation("customer_order_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "customer_order_workspace_id_fkey")
+  r_customer_order_batch_id_fkey ImportBatch? @relation("customer_order_batch_id_fkey", fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "customer_order_batch_id_fkey")
+  b_order_line_workspace_id_order_ref_fkey OrderLine[] @relation("order_line_workspace_id_order_ref_fkey")
+  @@map("customer_order")
+}
+
+model EvidenceRecord {
+  id Int @default(autoincrement())
+  result_id Int
+  source_type String?
+  source_ref String?
+  field_name String?
+  observed_value String?
+  observed_at DateTime? @db.Timestamptz(6)
+  @@id([id])
+  r_evidence_record_result_id_fkey ReconciliationResult @relation("evidence_record_result_id_fkey", fields: [result_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "evidence_record_result_id_fkey")
+  @@map("evidence_record")
+}
+
+model ImportBatch {
+  id Int @default(autoincrement())
+  workspace_id Int
+  source String
+  imported_at DateTime? @db.Timestamptz(6) @default(now())
+  imported Int?
+  rejected Json?
+  @@id([id])
+  r_import_batch_workspace_id_fkey Workspace @relation("import_batch_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "import_batch_workspace_id_fkey")
+  b_customer_order_batch_id_fkey CustomerOrder[] @relation("customer_order_batch_id_fkey")
+  b_order_line_batch_id_fkey OrderLine[] @relation("order_line_batch_id_fkey")
+  b_supplier_confirmation_batch_id_fkey SupplierConfirmation[] @relation("supplier_confirmation_batch_id_fkey")
+  b_inventory_record_batch_id_fkey InventoryRecord[] @relation("inventory_record_batch_id_fkey")
+  @@map("import_batch")
+}
+
+model InventoryAllocation {
+  id Int @default(autoincrement())
+  workspace_id Int
+  order_line_ref String
+  quantity Decimal @db.Decimal(14,3)
+  kind String
+  approved_by Int?
+  approved_at DateTime? @db.Timestamptz(6)
+  cancelled_by Int?
+  cancelled_at DateTime? @db.Timestamptz(6)
+  cancel_reason String?
+  @@id([id])
+  r_inventory_allocation_approved_by_fkey AppUser? @relation("inventory_allocation_approved_by_fkey", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "inventory_allocation_approved_by_fkey")
+  r_inventory_allocation_workspace_id_order_line_ref_fkey OrderLine @relation("inventory_allocation_workspace_id_order_line_ref_fkey", fields: [workspace_id,order_line_ref], references: [workspace_id,ref], onDelete: NoAction, onUpdate: NoAction, map: "inventory_allocation_workspace_id_order_line_ref_fkey")
+  r_inventory_allocation_cancelled_by_fkey AppUser? @relation("inventory_allocation_cancelled_by_fkey", fields: [cancelled_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "inventory_allocation_cancelled_by_fkey")
+  @@map("inventory_allocation")
+}
+
+model InventoryRecord {
+  workspace_id Int
+  ref String
+  product_id String
+  location_id String
+  on_hand Decimal? @db.Decimal(14,3)
+  reserved Decimal? @db.Decimal(14,3)
+  inventory_date DateTime? @db.Date
+  batch_id Int?
+  @@id([workspace_id,ref])
+  r_inventory_record_workspace_id_fkey Workspace @relation("inventory_record_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "inventory_record_workspace_id_fkey")
+  r_inventory_record_batch_id_fkey ImportBatch? @relation("inventory_record_batch_id_fkey", fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "inventory_record_batch_id_fkey")
+  @@map("inventory_record")
+}
+
+model MatchDecision {
+  workspace_id Int
+  key String
+  status String
+  evidence Json
+  decided_by Int
+  at DateTime? @db.Timestamptz(6) @default(now())
+  @@id([workspace_id,key])
+  r_match_decision_workspace_id_fkey Workspace @relation("match_decision_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "match_decision_workspace_id_fkey")
+  r_match_decision_decided_by_fkey AppUser @relation("match_decision_decided_by_fkey", fields: [decided_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "match_decision_decided_by_fkey")
+  @@map("match_decision")
+}
+
+model Membership {
+  workspace_id Int
+  user_id Int
+  role String
+  @@id([user_id])
+  r_membership_workspace_id_fkey Workspace @relation("membership_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "membership_workspace_id_fkey")
+  r_membership_user_id_fkey AppUser @relation("membership_user_id_fkey", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "membership_user_id_fkey")
+  @@map("membership")
+}
+
+model OrderLine {
+  workspace_id Int
+  ref String
+  order_ref String
+  product_id String?
+  location_id String?
+  quantity Decimal? @db.Decimal(14,3)
+  unit_price Decimal? @db.Decimal(14,2)
+  batch_id Int?
+  dispatch_lead_days Int?
+  @@id([workspace_id,ref])
+  r_order_line_batch_id_fkey ImportBatch? @relation("order_line_batch_id_fkey", fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_line_batch_id_fkey")
+  r_order_line_workspace_id_order_ref_fkey CustomerOrder @relation("order_line_workspace_id_order_ref_fkey", fields: [workspace_id,order_ref], references: [workspace_id,ref], onDelete: NoAction, onUpdate: NoAction, map: "order_line_workspace_id_order_ref_fkey")
+  b_supplier_allocation_workspace_id_order_line_ref_fkey SupplierAllocation[] @relation("supplier_allocation_workspace_id_order_line_ref_fkey")
+  b_inventory_allocation_workspace_id_order_line_ref_fkey InventoryAllocation[] @relation("inventory_allocation_workspace_id_order_line_ref_fkey")
+  @@map("order_line")
+}
+
+model ReconciliationResult {
+  id Int @default(autoincrement())
+  run_id Int
+  workspace_id Int
+  fingerprint String
+  severity String
+  confidence String
+  finding Json
+  status String @default("OPEN")
+  current Boolean @default(true)
+  @@id([id])
+  r_reconciliation_result_run_id_fkey ReconciliationRun @relation("reconciliation_result_run_id_fkey", fields: [run_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "reconciliation_result_run_id_fkey")
+  b_evidence_record_result_id_fkey EvidenceRecord[] @relation("evidence_record_result_id_fkey")
+  b_resolution_record_result_id_fkey ResolutionRecord[] @relation("resolution_record_result_id_fkey")
+  @@map("reconciliation_result")
+}
+
+model ReconciliationRun {
+  id Int @default(autoincrement())
+  workspace_id Int
+  calculation_version String
+  input Json
+  ledger Json
+  created_at DateTime? @db.Timestamptz(6) @default(now())
+  @@id([id])
+  r_reconciliation_run_workspace_id_fkey Workspace @relation("reconciliation_run_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "reconciliation_run_workspace_id_fkey")
+  b_reconciliation_result_run_id_fkey ReconciliationResult[] @relation("reconciliation_result_run_id_fkey")
+  @@map("reconciliation_run")
+}
+
+model ResolutionRecord {
+  id Int @default(autoincrement())
+  result_id Int
+  action_type String
+  decision String
+  approved_by Int
+  resolved_at DateTime? @db.Timestamptz(6) @default(now())
+  notes String?
+  previous_status String?
+  new_status String?
+  @@id([id])
+  r_resolution_record_result_id_fkey ReconciliationResult @relation("resolution_record_result_id_fkey", fields: [result_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "resolution_record_result_id_fkey")
+  r_resolution_record_approved_by_fkey AppUser @relation("resolution_record_approved_by_fkey", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "resolution_record_approved_by_fkey")
+  @@map("resolution_record")
+}
+
+model Session {
+  token_hash String
+  user_id Int
+  expires_at DateTime @db.Timestamptz(6)
+  @@id([token_hash])
+  r_session_user_id_fkey AppUser @relation("session_user_id_fkey", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "session_user_id_fkey")
+  @@map("session")
+}
+
+model SupplierAllocation {
+  workspace_id Int
+  confirmation_ref String
+  order_line_ref String
+  quantity Decimal @db.Decimal(14,3)
+  @@id([workspace_id,confirmation_ref,order_line_ref])
+  r_supplier_allocation_workspace_id_confirmation_ref_fkey SupplierConfirmation @relation("supplier_allocation_workspace_id_confirmation_ref_fkey", fields: [workspace_id,confirmation_ref], references: [workspace_id,ref], onDelete: NoAction, onUpdate: NoAction, map: "supplier_allocation_workspace_id_confirmation_ref_fkey")
+  r_supplier_allocation_workspace_id_order_line_ref_fkey OrderLine @relation("supplier_allocation_workspace_id_order_line_ref_fkey", fields: [workspace_id,order_line_ref], references: [workspace_id,ref], onDelete: NoAction, onUpdate: NoAction, map: "supplier_allocation_workspace_id_order_line_ref_fkey")
+  @@map("supplier_allocation")
+}
+
+model SupplierConfirmation {
+  workspace_id Int
+  ref String
+  supplier_id String?
+  supplier_reference String?
+  product_id String?
+  location_id String?
+  quantity Decimal? @db.Decimal(14,3)
+  arrival_date DateTime? @db.Date
+  status String
+  supersedes_ref String?
+  batch_id Int?
+  receiving_lead_days Int?
+  @@id([workspace_id,ref])
+  r_supplier_confirmation_workspace_id_fkey Workspace @relation("supplier_confirmation_workspace_id_fkey", fields: [workspace_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_confirmation_workspace_id_fkey")
+  r_supplier_confirmation_batch_id_fkey ImportBatch? @relation("supplier_confirmation_batch_id_fkey", fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_confirmation_batch_id_fkey")
+  r_supplier_confirmation_workspace_id_supersedes_ref_fkey SupplierConfirmation? @relation("supplier_confirmation_workspace_id_supersedes_ref_fkey", fields: [workspace_id,supersedes_ref], references: [workspace_id,ref], onDelete: NoAction, onUpdate: NoAction, map: "supplier_confirmation_workspace_id_supersedes_ref_fkey")
+  b_supplier_confirmation_workspace_id_supersedes_ref_fkey SupplierConfirmation[] @relation("supplier_confirmation_workspace_id_supersedes_ref_fkey")
+  b_supplier_allocation_workspace_id_confirmation_ref_fkey SupplierAllocation[] @relation("supplier_allocation_workspace_id_confirmation_ref_fkey")
+  @@map("supplier_confirmation")
+}
+
+model Workspace {
+  id Int @default(autoincrement())
+  name String
+  is_demo Boolean @default(false)
+  @@id([id])
+  b_membership_workspace_id_fkey Membership[] @relation("membership_workspace_id_fkey")
+  b_import_batch_workspace_id_fkey ImportBatch[] @relation("import_batch_workspace_id_fkey")
+  b_customer_order_workspace_id_fkey CustomerOrder[] @relation("customer_order_workspace_id_fkey")
+  b_supplier_confirmation_workspace_id_fkey SupplierConfirmation[] @relation("supplier_confirmation_workspace_id_fkey")
+  b_inventory_record_workspace_id_fkey InventoryRecord[] @relation("inventory_record_workspace_id_fkey")
+  b_reconciliation_run_workspace_id_fkey ReconciliationRun[] @relation("reconciliation_run_workspace_id_fkey")
+  b_match_decision_workspace_id_fkey MatchDecision[] @relation("match_decision_workspace_id_fkey")
+  @@map("workspace")
+}
